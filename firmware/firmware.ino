@@ -15,6 +15,7 @@
 
 #include "Configuracoes.h"
 #include "Sensores.h"
+#include "Atuadores.h"
 
 unsigned long instanteUltimaLeituraMs = 0;
 
@@ -43,6 +44,11 @@ void exibirDadosAmbientais(const DadosAmbientais& dados) {
         dados.co2Simulado ? "simulado" : "real"
     );
 
+    Serial.printf(
+        "Ventilador: %s\n",
+        obterEstadoVentilador() ? "Ligado" : "Desligado"
+    );
+
     Serial.println("--------------------------------");
 }
 
@@ -65,24 +71,57 @@ void processarLeituraAmbiental() {
 }
 
 /**
- * @brief Inicializa o sistema.
- * Executada uma única vez.
+ * @brief Processa comandos locais para testar o ventilador.
+ *
+ * Comandos disponíveis:
+ * - '1': liga o ventilador.
+ * - '0': desliga o ventilador.
+ *
+ * Esta função será utilizada durante os testes
+ * anteriores à integração com o MQTT.
+ */
+void processarComandosSeriais() {
+
+    while (Serial.available() > 0) {
+
+        const char comandoRecebido = Serial.read();
+
+        switch (comandoRecebido) {
+
+            case '1':
+                definirEstadoVentilador(true);
+                Serial.println("[ATUADOR] Ventilador ligado.");
+                break;
+
+            case '0':
+                definirEstadoVentilador(false);
+                Serial.println("[ATUADOR] Ventilador desligado.");
+                break;
+
+            case '\n':
+            case '\r':
+                // Ignora caracteres de quebra de linha.
+                break;
+
+            default:
+                Serial.println("[AVISO] Comando invalido.");
+                break;
+        }
+    }
+}
+
+/**
+ * @brief Inicializa os módulos e componentes do sistema.
+ *
+ * Executada uma única vez durante a inicialização
+ * do microcontrolador.
  */
 void setup() {
 
     Serial.begin(Configuracoes::VELOCIDADE_SERIAL);
 
     inicializarSensores();
-
-    pinMode(
-        Configuracoes::PINO_LED_VENTILADOR,
-        OUTPUT
-    );
-
-    digitalWrite(
-        Configuracoes::PINO_LED_VENTILADOR,
-        LOW
-    );
+    inicializarAtuadores();
 
     Serial.println("================================");
     Serial.println("Monitoramento Ambiental - UFLA");
@@ -93,10 +132,12 @@ void setup() {
 /**
  * @brief Coordena a execução contínua do sistema.
  *
- * Utiliza millis() em vez de delay() para evitar
- * bloquear a execução entre as coletas.
+ * Processa comandos e realiza coletas periódicas
+ * sem bloquear o fluxo principal com delay().
  */
 void loop() {
+
+    processarComandosSeriais();
 
     const unsigned long instanteAtualMs = millis();
 
