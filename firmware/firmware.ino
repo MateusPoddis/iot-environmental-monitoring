@@ -1,28 +1,31 @@
 /**
- * @file sketch.ino
+ * @file firmware.ino
  * @brief Firmware do sistema de monitoramento ambiental.
  *
  * Projeto: Campus Inteligente - UFLA
  * Disciplina: Internet das Coisas
  *
  * Responsabilidades:
- * - Inicializar os componentes do sistema.
- * - Coordenar as coletas de dados ambientais.
- * - Encaminhar as medições para processamento.
+ * - Inicializar os modulos do sistema.
+ * - Coordenar as coletas ambientais.
+ * - Processar comandos locais.
+ * - Exibir as medicoes e estados dos dispositivos.
  */
 
 #include <Arduino.h>
 
 #include "Configuracoes.h"
+#include "ConfiguracaoHardware.h"
 #include "Sensores.h"
 #include "Atuadores.h"
 
+// Registra o instante da ultima coleta ambiental.
 unsigned long instanteUltimaLeituraMs = 0;
 
 /**
- * @brief Apresenta as medições no monitor serial.
+ * @brief Apresenta as medicoes no monitor serial.
  *
- * @param dados Medições ambientais coletadas.
+ * @param dados Medicoes ambientais coletadas.
  */
 void exibirDadosAmbientais(const DadosAmbientais& dados) {
 
@@ -39,27 +42,38 @@ void exibirDadosAmbientais(const DadosAmbientais& dados) {
     );
 
     Serial.printf(
-        "CO2: %d ppm (%s)\n",
-        dados.concentracaoCo2Ppm,
-        dados.co2Simulado ? "simulado" : "real"
+        "Leitura bruta de gas: %u\n",
+        static_cast<unsigned int>(dados.leituraBrutaGas)
+    );
+
+    Serial.printf(
+        "Resposta relativa de gas: %.1f %% (%s)\n",
+        dados.respostaRelativaGasPercentual,
+        dados.gasSimulado ? "simulado" : "real"
     );
 
     Serial.printf(
         "Ventilador: %s\n",
-        obterEstadoVentilador() ? "Ligado" : "Desligado"
+        obterEstadoVentilador()
+            ? "Ligado"
+            : "Desligado"
     );
 
     Serial.println("--------------------------------");
 }
 
 /**
- * @brief Executa uma coleta e valida seu resultado.
+ * @brief Executa uma coleta ambiental.
+ *
+ * Valida as medicoes antes de encaminha-las
+ * para exibicao e processamento.
  */
 void processarLeituraAmbiental() {
 
     DadosAmbientais dadosAmbientais{};
 
     if (!realizarLeituraAmbiental(dadosAmbientais)) {
+
         Serial.println(
             "[ERRO] Falha na leitura dos sensores."
         );
@@ -71,14 +85,13 @@ void processarLeituraAmbiental() {
 }
 
 /**
- * @brief Processa comandos locais para testar o ventilador.
+ * @brief Processa comandos recebidos pelo monitor serial.
  *
- * Comandos disponíveis:
+ * Comandos disponiveis:
  * - '1': liga o ventilador.
  * - '0': desliga o ventilador.
  *
- * Esta função será utilizada durante os testes
- * anteriores à integração com o MQTT.
+ * Utilizado para testes locais dos atuadores.
  */
 void processarComandosSeriais() {
 
@@ -89,31 +102,73 @@ void processarComandosSeriais() {
         switch (comandoRecebido) {
 
             case '1':
+
                 definirEstadoVentilador(true);
-                Serial.println("[ATUADOR] Ventilador ligado.");
+
+                Serial.println(
+                    "[ATUADOR] Ventilador ligado."
+                );
+
                 break;
 
             case '0':
+
                 definirEstadoVentilador(false);
-                Serial.println("[ATUADOR] Ventilador desligado.");
+
+                Serial.println(
+                    "[ATUADOR] Ventilador desligado."
+                );
+
                 break;
 
             case '\n':
             case '\r':
+
                 // Ignora caracteres de quebra de linha.
                 break;
 
             default:
-                Serial.println("[AVISO] Comando invalido.");
+
+                Serial.println(
+                    "[AVISO] Comando invalido."
+                );
+
                 break;
         }
     }
 }
 
 /**
- * @brief Inicializa os módulos e componentes do sistema.
+ * @brief Apresenta as configuracoes do hardware.
+ */
+void exibirInformacoesSistema() {
+
+    Serial.println("================================");
+    Serial.println("Monitoramento Ambiental - UFLA");
+
+    Serial.printf(
+        "Ambiente: %s\n",
+        MODO_SIMULACAO ? "Simulacao" : "Fisico"
+    );
+
+    Serial.printf(
+        "Placa: %s\n",
+        Hardware::MODELO_PLACA
+    );
+
+    Serial.printf(
+        "Sensor DHT: %s\n",
+        Hardware::MODELO_SENSOR_DHT
+    );
+
+    Serial.println("Sistema inicializado.");
+    Serial.println("================================");
+}
+
+/**
+ * @brief Inicializa os modulos do sistema.
  *
- * Executada uma única vez durante a inicialização
+ * Executada uma unica vez durante a inicializacao
  * do microcontrolador.
  */
 void setup() {
@@ -123,17 +178,14 @@ void setup() {
     inicializarSensores();
     inicializarAtuadores();
 
-    Serial.println("================================");
-    Serial.println("Monitoramento Ambiental - UFLA");
-    Serial.println("Sistema inicializado.");
-    Serial.println("================================");
+    exibirInformacoesSistema();
 }
 
 /**
- * @brief Coordena a execução contínua do sistema.
+ * @brief Coordena a execucao continua do sistema.
  *
- * Processa comandos e realiza coletas periódicas
- * sem bloquear o fluxo principal com delay().
+ * Processa comandos locais e realiza coletas
+ * periodicas sem bloquear a execucao com delay().
  */
 void loop() {
 
@@ -141,8 +193,10 @@ void loop() {
 
     const unsigned long instanteAtualMs = millis();
 
-    if (instanteAtualMs - instanteUltimaLeituraMs >=
-        Configuracoes::INTERVALO_LEITURA_MS) {
+    if (
+        instanteAtualMs - instanteUltimaLeituraMs >=
+        Configuracoes::INTERVALO_LEITURA_MS
+    ) {
 
         instanteUltimaLeituraMs = instanteAtualMs;
 

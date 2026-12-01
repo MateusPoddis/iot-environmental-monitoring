@@ -1,9 +1,9 @@
 /**
  * @file Configuracoes.h
- * @brief Configurações gerais do sistema IoT.
+ * @brief Configuracoes gerais do sistema IoT.
  *
- * Centraliza os pinos, intervalos de leitura e
- * parâmetros utilizados pelo firmware.
+ * Centraliza parametros de execucao, intervalos
+ * de coleta e configuracoes dos sensores.
  */
 
 #ifndef CONFIGURACOES_H
@@ -11,19 +11,34 @@
 
 #include <Arduino.h>
 
+#include "ConfiguracaoHardware.h"
+
 namespace Configuracoes {
 
-    // Pinos utilizados pelos componentes.
-    constexpr uint8_t PINO_SENSOR_DHT = 15;
-    constexpr uint8_t PINO_LED_VENTILADOR = 2;
+    // Pinos definidos conforme o hardware selecionado.
+    constexpr uint8_t PINO_SENSOR_DHT =
+        Hardware::PINO_SENSOR_DHT;
 
-    // Configurações de execução.
+    constexpr uint8_t PINO_SENSOR_GAS =
+        Hardware::PINO_SENSOR_GAS;
+
+    constexpr uint8_t PINO_LED_VENTILADOR =
+        Hardware::PINO_LED_VENTILADOR;
+
+    // Configuracoes de execucao.
     constexpr unsigned long INTERVALO_LEITURA_MS = 5000;
     constexpr unsigned long VELOCIDADE_SERIAL = 115200;
 
-    // Faixas ilustrativas para simulação de CO2.
-    constexpr int CO2_MINIMO_SIMULADO_PPM = 400;
-    constexpr int CO2_MAXIMO_SIMULADO_PPM = 1500;
+    // Configuracoes da conversao analogico-digital.
+    constexpr uint8_t RESOLUCAO_ADC_BITS = 12;
+    constexpr uint16_t VALOR_MINIMO_ADC = 0;
+
+    constexpr uint16_t VALOR_MAXIMO_ADC =
+        (1UL << RESOLUCAO_ADC_BITS) - 1;
+
+    // Quantidade de amostras utilizadas para reduzir
+    // pequenas variacoes na leitura do sensor de gas.
+    constexpr uint8_t QUANTIDADE_AMOSTRAS_GAS = 10;
 
 }
 

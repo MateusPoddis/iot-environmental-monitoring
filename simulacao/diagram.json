@@ -3,36 +3,63 @@
   "author": "Monitoramento Ambiental - UFLA",
   "editor": "wokwi",
   "parts": [
-    { "type": "wokwi-esp32-devkit-v1", "id": "esp32", "top": -14.5, "left": -43.4, "attrs": {} },
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp32",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
     {
       "type": "wokwi-dht22",
       "id": "sensorAmbiental",
       "top": -20,
       "left": 180,
-      "attrs": { "temperature": "25", "humidity": "55" }
+      "attrs": {
+        "temperature": "25",
+        "humidity": "55"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "sensorGasSimulado",
+      "top": -20,
+      "left": -150,
+      "attrs": {
+        "value": "300"
+      }
     },
     {
       "type": "wokwi-led",
       "id": "ledVentilador",
       "top": 150,
       "left": 200,
-      "attrs": { "color": "green" }
+      "attrs": {
+        "color": "green"
+      }
     },
     {
       "type": "wokwi-resistor",
       "id": "resistorLed",
       "top": 190,
       "left": 100,
-      "attrs": { "value": "220" }
+      "attrs": {
+        "value": "220"
+      }
     }
   ],
   "connections": [
-    [ "esp32:3V3", "sensorAmbiental:VCC", "red", [] ],
-    [ "esp32:D15", "sensorAmbiental:SDA", "green", [] ],
-    [ "esp32:GND.1", "sensorAmbiental:GND", "black", [] ],
-    [ "esp32:D2", "resistorLed:1", "orange", [] ],
-    [ "resistorLed:2", "ledVentilador:A", "orange", [] ],
-    [ "ledVentilador:C", "esp32:GND.1", "black", [] ]
+    ["esp32:3V3", "sensorAmbiental:VCC", "red", []],
+    ["esp32:D15", "sensorAmbiental:SDA", "green", []],
+    ["esp32:GND.1", "sensorAmbiental:GND", "black", []],
+
+    ["esp32:3V3", "sensorGasSimulado:VCC", "red", []],
+    ["esp32:VP", "sensorGasSimulado:SIG", "green", []],
+    ["esp32:GND.1", "sensorGasSimulado:GND", "black", []],
+
+    ["esp32:D2", "resistorLed:1", "orange", []],
+    ["resistorLed:2", "ledVentilador:A", "orange", []],
+    ["ledVentilador:C", "esp32:GND.1", "black", []]
   ],
   "dependencies": {}
 }
