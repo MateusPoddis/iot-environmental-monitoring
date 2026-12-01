@@ -1,0 +1,38 @@
+/**
+ * @file Credenciais.h.example
+ * @brief Modelo de configuracao das credenciais.
+ *
+ * Copie este arquivo para Credenciais.h e configure
+ * os dados de acesso conforme o ambiente utilizado.
+ *
+ * Nunca versione credenciais reais no repositorio.
+ */
+
+#ifndef CREDENCIAIS_H
+#define CREDENCIAIS_H
+
+#include "ConfiguracaoHardware.h"
+
+namespace Credenciais {
+
+#if MODO_SIMULACAO
+
+    // Rede disponibilizada pelo simulador Wokwi.
+    constexpr char WIFI_SSID[] = "Wokwi-GUEST";
+    constexpr char WIFI_SENHA[] = "";
+    constexpr int WIFI_CANAL = 6;
+
+#else
+
+    // Credenciais da rede utilizada no ambiente fisico.
+    constexpr char WIFI_SSID[] = "NOME_DA_REDE";
+    constexpr char WIFI_SENHA[] = "SENHA_DA_REDE";
+
+    // Canal zero permite a busca automatica da rede.
+    constexpr int WIFI_CANAL = 0;
+
+#endif
+
+}
+
+#endif

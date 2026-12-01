@@ -18,6 +18,7 @@
 #include "ConfiguracaoHardware.h"
 #include "Sensores.h"
 #include "Atuadores.h"
+#include "ConexaoWiFi.h"
 
 // Registra o instante da ultima coleta ambiental.
 unsigned long instanteUltimaLeituraMs = 0;
@@ -58,6 +59,23 @@ void exibirDadosAmbientais(const DadosAmbientais& dados) {
             ? "Ligado"
             : "Desligado"
     );
+
+    Serial.printf(
+        "Wi-Fi: %s\n",
+        estaWiFiConectado()
+            ? "Conectado"
+            : "Desconectado"
+    );
+
+    if (estaWiFiConectado()) {
+
+        Serial.printf(
+            "Intensidade do sinal: %ld dBm\n",
+            static_cast<long>(
+                obterIntensidadeSinalWiFi()
+            )
+        );
+    }
 
     Serial.println("--------------------------------");
 }
@@ -179,15 +197,19 @@ void setup() {
     inicializarAtuadores();
 
     exibirInformacoesSistema();
+
+    inicializarConexaoWiFi();
 }
 
 /**
  * @brief Coordena a execucao continua do sistema.
  *
- * Processa comandos locais e realiza coletas
- * periodicas sem bloquear a execucao com delay().
+ * Gerencia a conectividade, processa comandos
+ * locais e realiza coletas ambientais periodicas.
  */
 void loop() {
+
+    gerenciarConexaoWiFi();
 
     processarComandosSeriais();
 
