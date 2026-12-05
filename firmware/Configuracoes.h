@@ -70,6 +70,22 @@ namespace Configuracoes {
 
     constexpr unsigned long
         INTERVALO_RECONEXAO_WIFI_MS = 10000;
+    
+    // =========================================
+    // Configuracoes do display OLED
+    // =========================================
+
+    // Intervalo entre atualizacoes do display.
+    constexpr unsigned long
+        INTERVALO_ATUALIZACAO_DISPLAY_MS = 1000;
+
+    // Intervalo entre alternancias de telas.
+    constexpr unsigned long
+        INTERVALO_ALTERNANCIA_DISPLAY_MS = 5000;
+
+    // Identificacao do laboratorio monitorado.
+    constexpr char NOME_LABORATORIO[] =
+        "Laboratorio 01";
 
 }
 

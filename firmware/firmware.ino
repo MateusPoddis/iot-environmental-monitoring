@@ -22,6 +22,7 @@
 #include "ConexaoWiFi.h"
 #include "ParametrosAmbientais.h"
 #include "ControleAmbiental.h"
+#include "DisplayOLED.h"
 
 namespace {
 
@@ -94,8 +95,9 @@ void exibirDadosAmbientais(
 /**
  * @brief Executa uma nova coleta ambiental.
  *
- * Em caso de falha, atualiza a sinalizacao
- * para indicar indisponibilidade das medicoes.
+ * Atualiza a classificacao, os LEDs e o display.
+ * Em caso de falha, sinaliza a indisponibilidade
+ * das medicoes.
  */
 void processarLeituraAmbiental() {
 
@@ -107,6 +109,8 @@ void processarLeituraAmbiental() {
             EstadoSinalizacao::FALHA_SENSOR
         );
 
+        informarFalhaDisplay();
+
         Serial.println(
             "[ERRO] Falha na leitura dos sensores."
         );
@@ -117,9 +121,23 @@ void processarLeituraAmbiental() {
     // Classifica o ambiente e atualiza os LEDs.
     processarControleAutomatico(dadosAmbientais);
 
-    // Exibe as medicoes e o resultado da classificacao.
+    // Atualiza as informacoes apresentadas no display.
+    if (
+        obterEstadoSinalizacao() ==
+        EstadoSinalizacao::FALHA_SENSOR
+    ) {
+
+        informarFalhaDisplay();
+
+    } else {
+
+        atualizarDadosDisplay(dadosAmbientais);
+    }
+
+    // Exibe as medicoes no monitor serial.
     exibirDadosAmbientais(dadosAmbientais);
 }
+
 
 /**
  * @brief Exibe as informacoes iniciais do sistema.
@@ -162,6 +180,8 @@ void setup() {
     inicializarAtuadores();
     inicializarParametrosAmbientais();
 
+    inicializarDisplayOLED();
+
     exibirInformacoesSistema();
 
     inicializarConexaoWiFi();
@@ -170,8 +190,8 @@ void setup() {
 /**
  * @brief Coordena a execucao continua do firmware.
  *
- * A coleta ambiental e agendada utilizando millis(),
- * permitindo a execucao independente da conectividade.
+ * Gerencia a conectividade, as medicoes ambientais,
+ * a sinalizacao automatica e o display OLED.
  */
 void loop() {
 
@@ -180,14 +200,14 @@ void loop() {
     const unsigned long instanteAtualMs = millis();
 
     if (
-
         instanteAtualMs - instanteUltimaLeituraMs >=
             Configuracoes::INTERVALO_LEITURA_MS
-
     ) {
 
         instanteUltimaLeituraMs = instanteAtualMs;
 
         processarLeituraAmbiental();
     }
+
+    gerenciarDisplayOLED();
 }
