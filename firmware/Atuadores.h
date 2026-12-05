@@ -1,36 +1,61 @@
 /**
  * @file Atuadores.h
- * @brief Interface do módulo de controle de atuadores.
+ * @brief Interface do modulo de sinalizacao ambiental.
  *
- * Disponibiliza funções para inicialização,
- * acionamento e consulta do estado dos dispositivos.
+ * Disponibiliza operacoes para controlar os LEDs
+ * indicadores das condicoes ambientais.
  */
 
 #ifndef ATUADORES_H
 #define ATUADORES_H
 
+#include <Arduino.h>
+
 /**
- * @brief Inicializa os atuadores do sistema.
+ * @enum EstadoSinalizacao
+ * @brief Estados possiveis da sinalizacao visual.
+ */
+enum class EstadoSinalizacao : uint8_t {
+
+    DESLIGADO,
+    NORMAL,
+    ATENCAO,
+    ALERTA,
+    FALHA_SENSOR
+
+};
+
+/**
+ * @brief Inicializa os LEDs indicadores.
  *
- * Todos os dispositivos são inicializados
- * no estado desligado.
+ * Todos os LEDs sao inicialmente desligados.
  */
 void inicializarAtuadores();
 
 /**
- * @brief Define o estado de funcionamento do ventilador.
+ * @brief Atualiza o estado da sinalizacao ambiental.
  *
- * @param ligado true para ligar;
- *               false para desligar.
+ * @param estado Novo estado dos LEDs indicadores.
  */
-void definirEstadoVentilador(bool ligado);
+void definirEstadoSinalizacao(
+    EstadoSinalizacao estado
+);
 
 /**
- * @brief Consulta o estado atual do ventilador.
+ * @brief Consulta o estado atual da sinalizacao.
  *
- * @return true se estiver ligado;
- *         false se estiver desligado.
+ * @return Ultimo estado aplicado aos LEDs.
  */
-bool obterEstadoVentilador();
+EstadoSinalizacao obterEstadoSinalizacao();
+
+/**
+ * @brief Retorna a descricao textual de um estado.
+ *
+ * @param estado Estado que sera convertido.
+ * @return Descricao textual correspondente.
+ */
+const char* obterDescricaoSinalizacao(
+    EstadoSinalizacao estado
+);
 
 #endif

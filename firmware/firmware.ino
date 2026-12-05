@@ -7,9 +7,10 @@
  *
  * Responsabilidades:
  * - Inicializar os modulos do sistema.
- * - Coordenar as coletas ambientais.
- * - Processar comandos locais.
- * - Exibir as medicoes e estados dos dispositivos.
+ * - Coordenar as medicoes ambientais.
+ * - Executar a classificacao automatica.
+ * - Atualizar os indicadores luminosos.
+ * - Gerenciar a conectividade Wi-Fi.
  */
 
 #include <Arduino.h>
@@ -19,16 +20,24 @@
 #include "Sensores.h"
 #include "Atuadores.h"
 #include "ConexaoWiFi.h"
+#include "ParametrosAmbientais.h"
+#include "ControleAmbiental.h"
 
-// Registra o instante da ultima coleta ambiental.
-unsigned long instanteUltimaLeituraMs = 0;
+namespace {
+
+    // Instante da ultima coleta ambiental.
+    unsigned long instanteUltimaLeituraMs = 0;
+
+}
 
 /**
- * @brief Apresenta as medicoes no monitor serial.
+ * @brief Exibe as medicoes e o estado do sistema.
  *
  * @param dados Medicoes ambientais coletadas.
  */
-void exibirDadosAmbientais(const DadosAmbientais& dados) {
+void exibirDadosAmbientais(
+    const DadosAmbientais& dados
+) {
 
     Serial.println("--------------------------------");
 
@@ -44,7 +53,9 @@ void exibirDadosAmbientais(const DadosAmbientais& dados) {
 
     Serial.printf(
         "Leitura bruta de gas: %u\n",
-        static_cast<unsigned int>(dados.leituraBrutaGas)
+        static_cast<unsigned int>(
+            dados.leituraBrutaGas
+        )
     );
 
     Serial.printf(
@@ -54,10 +65,10 @@ void exibirDadosAmbientais(const DadosAmbientais& dados) {
     );
 
     Serial.printf(
-        "Ventilador: %s\n",
-        obterEstadoVentilador()
-            ? "Ligado"
-            : "Desligado"
+        "Estado ambiental: %s\n",
+        obterDescricaoSinalizacao(
+            obterEstadoSinalizacao()
+        )
     );
 
     Serial.printf(
@@ -81,16 +92,20 @@ void exibirDadosAmbientais(const DadosAmbientais& dados) {
 }
 
 /**
- * @brief Executa uma coleta ambiental.
+ * @brief Executa uma nova coleta ambiental.
  *
- * Valida as medicoes antes de encaminha-las
- * para exibicao e processamento.
+ * Em caso de falha, atualiza a sinalizacao
+ * para indicar indisponibilidade das medicoes.
  */
 void processarLeituraAmbiental() {
 
     DadosAmbientais dadosAmbientais{};
 
     if (!realizarLeituraAmbiental(dadosAmbientais)) {
+
+        definirEstadoSinalizacao(
+            EstadoSinalizacao::FALHA_SENSOR
+        );
 
         Serial.println(
             "[ERRO] Falha na leitura dos sensores."
@@ -99,65 +114,15 @@ void processarLeituraAmbiental() {
         return;
     }
 
+    // Classifica o ambiente e atualiza os LEDs.
+    processarControleAutomatico(dadosAmbientais);
+
+    // Exibe as medicoes e o resultado da classificacao.
     exibirDadosAmbientais(dadosAmbientais);
 }
 
 /**
- * @brief Processa comandos recebidos pelo monitor serial.
- *
- * Comandos disponiveis:
- * - '1': liga o ventilador.
- * - '0': desliga o ventilador.
- *
- * Utilizado para testes locais dos atuadores.
- */
-void processarComandosSeriais() {
-
-    while (Serial.available() > 0) {
-
-        const char comandoRecebido = Serial.read();
-
-        switch (comandoRecebido) {
-
-            case '1':
-
-                definirEstadoVentilador(true);
-
-                Serial.println(
-                    "[ATUADOR] Ventilador ligado."
-                );
-
-                break;
-
-            case '0':
-
-                definirEstadoVentilador(false);
-
-                Serial.println(
-                    "[ATUADOR] Ventilador desligado."
-                );
-
-                break;
-
-            case '\n':
-            case '\r':
-
-                // Ignora caracteres de quebra de linha.
-                break;
-
-            default:
-
-                Serial.println(
-                    "[AVISO] Comando invalido."
-                );
-
-                break;
-        }
-    }
-}
-
-/**
- * @brief Apresenta as configuracoes do hardware.
+ * @brief Exibe as informacoes iniciais do sistema.
  */
 void exibirInformacoesSistema() {
 
@@ -179,22 +144,23 @@ void exibirInformacoesSistema() {
         Hardware::MODELO_SENSOR_DHT
     );
 
+    Serial.println("Controle ambiental automatico.");
     Serial.println("Sistema inicializado.");
     Serial.println("================================");
 }
 
 /**
  * @brief Inicializa os modulos do sistema.
- *
- * Executada uma unica vez durante a inicializacao
- * do microcontrolador.
  */
 void setup() {
 
-    Serial.begin(Configuracoes::VELOCIDADE_SERIAL);
+    Serial.begin(
+        Configuracoes::VELOCIDADE_SERIAL
+    );
 
     inicializarSensores();
     inicializarAtuadores();
+    inicializarParametrosAmbientais();
 
     exibirInformacoesSistema();
 
@@ -202,22 +168,22 @@ void setup() {
 }
 
 /**
- * @brief Coordena a execucao continua do sistema.
+ * @brief Coordena a execucao continua do firmware.
  *
- * Gerencia a conectividade, processa comandos
- * locais e realiza coletas ambientais periodicas.
+ * A coleta ambiental e agendada utilizando millis(),
+ * permitindo a execucao independente da conectividade.
  */
 void loop() {
 
     gerenciarConexaoWiFi();
 
-    processarComandosSeriais();
-
     const unsigned long instanteAtualMs = millis();
 
     if (
+
         instanteAtualMs - instanteUltimaLeituraMs >=
-        Configuracoes::INTERVALO_LEITURA_MS
+            Configuracoes::INTERVALO_LEITURA_MS
+
     ) {
 
         instanteUltimaLeituraMs = instanteAtualMs;
