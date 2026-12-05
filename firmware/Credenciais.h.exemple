@@ -12,6 +12,7 @@
 #define CREDENCIAIS_H
 
 #include "ConfiguracaoHardware.h"
+#include "Configuracoes.h"
 
 namespace Credenciais {
 
@@ -32,6 +33,25 @@ namespace Credenciais {
     constexpr int WIFI_CANAL = 0;
 
 #endif
+
+    // =========================================
+    // Credenciais de acesso ao ThingsBoard
+    // =========================================
+
+    // Token individual do Laboratorio 01.
+    constexpr char THINGSBOARD_TOKEN_LAB_01[] =
+        "TOKEN_DO_LABORATORIO_01";
+
+    // Token individual do Laboratorio 02.
+    constexpr char THINGSBOARD_TOKEN_LAB_02[] =
+        "TOKEN_DO_LABORATORIO_02";
+
+    // Seleciona automaticamente o token correspondente
+    // ao laboratorio configurado no firmware.
+    constexpr const char* THINGSBOARD_TOKEN =
+        Configuracoes::LABORATORIO_ID == 1
+            ? THINGSBOARD_TOKEN_LAB_01
+            : THINGSBOARD_TOKEN_LAB_02;
 
 }
 

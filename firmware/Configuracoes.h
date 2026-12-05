@@ -84,8 +84,69 @@ namespace Configuracoes {
         INTERVALO_ALTERNANCIA_DISPLAY_MS = 5000;
 
     // Identificacao do laboratorio monitorado.
-    constexpr char NOME_LABORATORIO[] =
-        "Laboratorio 01";
+    // Alterar para 2 ao configurar o segundo dispositivo.
+    constexpr uint8_t LABORATORIO_ID = 1;
+
+    constexpr const char* NOME_LABORATORIO =
+        LABORATORIO_ID == 1
+            ? "Laboratorio 01"
+            : "Laboratorio 02";
+
+    static_assert(
+        LABORATORIO_ID == 1 || LABORATORIO_ID == 2,
+        "Identificacao de laboratorio invalida."
+    );
+    
+    // =========================================
+    // Configuracoes de comunicacao MQTT
+    // =========================================
+
+    constexpr char MQTT_SERVIDOR[] =
+        "mqtt.thingsboard.cloud";
+
+    constexpr uint16_t MQTT_PORTA = 8883;
+
+    constexpr char MQTT_TOPICO_TELEMETRIA[] =
+        "v1/devices/me/telemetry";
+
+    constexpr char MQTT_TOPICO_ATRIBUTOS[] =
+        "v1/devices/me/attributes";
+
+    constexpr char MQTT_TOPICO_SOLICITACAO[] =
+        "v1/devices/me/attributes/request/1";
+
+    constexpr char MQTT_TOPICO_RESPOSTAS[] =
+        "v1/devices/me/attributes/response/+";
+
+    constexpr char MQTT_TOPICO_RESPOSTA[] =
+        "v1/devices/me/attributes/response/1";
+
+    // Intervalos de comunicacao.
+    constexpr unsigned long
+        INTERVALO_RECONEXAO_MQTT_MS = 10000;
+
+    constexpr unsigned long
+        INTERVALO_PUBLICACAO_MQTT_MS = 10000;
+
+    constexpr unsigned long
+        INTERVALO_SOLICITACAO_ATRIBUTOS_MS = 15000;
+
+    // Parametros do cliente MQTT.
+    constexpr uint16_t MQTT_TIMEOUT_SEGUNDOS = 5;
+
+    constexpr uint16_t MQTT_KEEP_ALIVE_SEGUNDOS = 30;
+
+    constexpr uint16_t MQTT_TAMANHO_BUFFER = 2048;
+
+    // Sincronizacao do relogio para validacao TLS.
+    constexpr char SERVIDOR_NTP_PRIMARIO[] =
+        "pool.ntp.org";
+
+    constexpr char SERVIDOR_NTP_SECUNDARIO[] =
+        "time.google.com";
+
+    constexpr unsigned long
+        EPOCH_MINIMO_VALIDO = 1735689600UL;
 
 }
 

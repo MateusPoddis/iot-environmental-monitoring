@@ -1,16 +1,17 @@
 /**
  * @file firmware.ino
- * @brief Firmware do sistema de monitoramento ambiental.
+ * @brief Firmware do sistema IoT de monitoramento ambiental.
  *
  * Projeto: Campus Inteligente - UFLA
  * Disciplina: Internet das Coisas
  *
  * Responsabilidades:
- * - Inicializar os modulos do sistema.
- * - Coordenar as medicoes ambientais.
- * - Executar a classificacao automatica.
- * - Atualizar os indicadores luminosos.
- * - Gerenciar a conectividade Wi-Fi.
+ * - Coordenar os modulos do sistema.
+ * - Realizar medicoes periodicas.
+ * - Classificar as condicoes ambientais.
+ * - Atualizar os LEDs e o display OLED.
+ * - Gerenciar as conexoes Wi-Fi e MQTT.
+ * - Publicar telemetria ambiental.
  */
 
 #include <Arduino.h>
@@ -23,24 +24,37 @@
 #include "ParametrosAmbientais.h"
 #include "ControleAmbiental.h"
 #include "DisplayOLED.h"
+#include "ComunicacaoMQTT.h"
 
 namespace {
 
-    // Instante da ultima coleta ambiental.
     unsigned long instanteUltimaLeituraMs = 0;
+
+    unsigned long instanteUltimaPublicacaoMs = 0;
+
+    bool telemetriaPublicada = false;
+
+    bool leituraRealizada = false;
+
+    bool medicaoValida = false;
+
+    DadosAmbientais ultimosDadosAmbientais{};
 
 }
 
 /**
- * @brief Exibe as medicoes e o estado do sistema.
- *
- * @param dados Medicoes ambientais coletadas.
+ * @brief Exibe as ultimas medicoes no monitor serial.
  */
 void exibirDadosAmbientais(
     const DadosAmbientais& dados
 ) {
 
     Serial.println("--------------------------------");
+
+    Serial.printf(
+        "Laboratorio: %s\n",
+        Configuracoes::NOME_LABORATORIO
+    );
 
     Serial.printf(
         "Temperatura: %.1f C\n",
@@ -79,31 +93,28 @@ void exibirDadosAmbientais(
             : "Desconectado"
     );
 
-    if (estaWiFiConectado()) {
-
-        Serial.printf(
-            "Intensidade do sinal: %ld dBm\n",
-            static_cast<long>(
-                obterIntensidadeSinalWiFi()
-            )
-        );
-    }
+    Serial.printf(
+        "MQTT: %s\n",
+        estaMQTTConectado()
+            ? "Conectado"
+            : "Desconectado"
+    );
 
     Serial.println("--------------------------------");
 }
 
 /**
- * @brief Executa uma nova coleta ambiental.
- *
- * Atualiza a classificacao, os LEDs e o display.
- * Em caso de falha, sinaliza a indisponibilidade
- * das medicoes.
+ * @brief Realiza uma nova coleta ambiental.
  */
 void processarLeituraAmbiental() {
 
     DadosAmbientais dadosAmbientais{};
 
+    leituraRealizada = true;
+
     if (!realizarLeituraAmbiental(dadosAmbientais)) {
+
+        medicaoValida = false;
 
         definirEstadoSinalizacao(
             EstadoSinalizacao::FALHA_SENSOR
@@ -118,26 +129,104 @@ void processarLeituraAmbiental() {
         return;
     }
 
-    // Classifica o ambiente e atualiza os LEDs.
     processarControleAutomatico(dadosAmbientais);
 
-    // Atualiza as informacoes apresentadas no display.
     if (
         obterEstadoSinalizacao() ==
         EstadoSinalizacao::FALHA_SENSOR
     ) {
 
+        medicaoValida = false;
+
         informarFalhaDisplay();
 
-    } else {
-
-        atualizarDadosDisplay(dadosAmbientais);
+        return;
     }
 
-    // Exibe as medicoes no monitor serial.
+    ultimosDadosAmbientais = dadosAmbientais;
+
+    medicaoValida = true;
+
+    atualizarDadosDisplay(dadosAmbientais);
+
     exibirDadosAmbientais(dadosAmbientais);
 }
 
+/**
+ * @brief Reclassifica as medicoes apos alteracoes remotas.
+ *
+ * Permite atualizar os LEDs sem aguardar uma nova coleta.
+ */
+void atualizarClassificacaoAmbiental() {
+
+    if (!medicaoValida) {
+
+        return;
+    }
+
+    const EstadoSinalizacao novoEstado =
+        classificarCondicaoAmbiental(
+            ultimosDadosAmbientais
+        );
+
+    if (
+        novoEstado != obterEstadoSinalizacao()
+    ) {
+
+        definirEstadoSinalizacao(novoEstado);
+
+        Serial.printf(
+            "[CONTROLE] Novo estado ambiental: %s\n",
+            obterDescricaoSinalizacao(novoEstado)
+        );
+
+        // Antecipa a proxima publicacao.
+        telemetriaPublicada = false;
+    }
+}
+
+/**
+ * @brief Gerencia a publicacao periodica de telemetria.
+ */
+void gerenciarPublicacaoTelemetria() {
+
+    if (
+        !leituraRealizada ||
+        !estaMQTTConectado()
+    ) {
+
+        return;
+    }
+
+    const unsigned long instanteAtualMs = millis();
+
+    if (
+        !telemetriaPublicada ||
+
+        instanteAtualMs -
+            instanteUltimaPublicacaoMs >=
+
+        Configuracoes::INTERVALO_PUBLICACAO_MQTT_MS
+    ) {
+
+        if (publicarDadosAmbientais(
+                ultimosDadosAmbientais,
+                medicaoValida
+            )) {
+
+            instanteUltimaPublicacaoMs = millis();
+
+            telemetriaPublicada = true;
+
+        } else {
+
+            // Limita novas tentativas em caso de falha.
+            instanteUltimaPublicacaoMs = millis();
+
+            telemetriaPublicada = true;
+        }
+    }
+}
 
 /**
  * @brief Exibe as informacoes iniciais do sistema.
@@ -145,7 +234,15 @@ void processarLeituraAmbiental() {
 void exibirInformacoesSistema() {
 
     Serial.println("================================");
-    Serial.println("Monitoramento Ambiental - UFLA");
+
+    Serial.println(
+        "Monitoramento Ambiental - UFLA"
+    );
+
+    Serial.printf(
+        "Laboratorio: %s\n",
+        Configuracoes::NOME_LABORATORIO
+    );
 
     Serial.printf(
         "Ambiente: %s\n",
@@ -162,8 +259,8 @@ void exibirInformacoesSistema() {
         Hardware::MODELO_SENSOR_DHT
     );
 
-    Serial.println("Controle ambiental automatico.");
     Serial.println("Sistema inicializado.");
+
     Serial.println("================================");
 }
 
@@ -177,7 +274,9 @@ void setup() {
     );
 
     inicializarSensores();
+
     inicializarAtuadores();
+
     inicializarParametrosAmbientais();
 
     inicializarDisplayOLED();
@@ -185,13 +284,12 @@ void setup() {
     exibirInformacoesSistema();
 
     inicializarConexaoWiFi();
+
+    inicializarComunicacaoMQTT();
 }
 
 /**
  * @brief Coordena a execucao continua do firmware.
- *
- * Gerencia a conectividade, as medicoes ambientais,
- * a sinalizacao automatica e o display OLED.
  */
 void loop() {
 
@@ -201,7 +299,8 @@ void loop() {
 
     if (
         instanteAtualMs - instanteUltimaLeituraMs >=
-            Configuracoes::INTERVALO_LEITURA_MS
+
+        Configuracoes::INTERVALO_LEITURA_MS
     ) {
 
         instanteUltimaLeituraMs = instanteAtualMs;
@@ -209,5 +308,11 @@ void loop() {
         processarLeituraAmbiental();
     }
 
+    gerenciarComunicacaoMQTT();
+
+    atualizarClassificacaoAmbiental();
+
     gerenciarDisplayOLED();
+
+    gerenciarPublicacaoTelemetria();
 }

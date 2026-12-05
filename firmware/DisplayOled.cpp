@@ -22,6 +22,7 @@
 #include "ConfiguracaoHardware.h"
 #include "Atuadores.h"
 #include "ConexaoWiFi.h"
+#include "ComunicacaoMQTT.h"
 
 namespace {
 
@@ -255,10 +256,15 @@ namespace {
             display.println("--");
         }
 
-        // Sera integrado na etapa de comunicacao MQTT.
         display.setCursor(0, 45);
 
-        display.println("MQTT: Pendente");
+        display.print("MQTT: ");
+
+        display.println(
+            estaMQTTConectado()
+                ? "Conectado"
+                : "Desconectado"
+        );
 
         display.setCursor(0, 56);
 

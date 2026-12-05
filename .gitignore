@@ -1,6 +1,8 @@
 # Credenciais privadas do firmware
 Credenciais.h
 
+tb-cloud-root-ca.pem
+
 # Arquivos de compilacao
 build/
 .pio/
