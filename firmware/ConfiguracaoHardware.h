@@ -13,7 +13,7 @@
 
 // 1: Simulacao no Wokwi.
 // 0: Hardware fisico Heltec WiFi LoRa 32 V2.
-#define MODO_SIMULACAO 1
+#define MODO_SIMULACAO 0
 
 namespace Hardware {
 
