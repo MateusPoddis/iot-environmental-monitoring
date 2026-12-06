@@ -23,7 +23,7 @@
 #include "ConexaoWiFi.h"
 #include "ParametrosAmbientais.h"
 #include "ControleAmbiental.h"
-#include "DisplayOLED.h"
+#include "DisplayOled.h"
 #include "ComunicacaoMQTT.h"
 
 namespace {
