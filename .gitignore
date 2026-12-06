@@ -8,4 +8,4 @@ build/
 .pio/
 *.bin
 *.elf
-*.map
+*.mapfirmware/Credenciais.h

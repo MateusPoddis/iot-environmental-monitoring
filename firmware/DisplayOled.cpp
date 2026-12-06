@@ -17,7 +17,7 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 
-#include "DisplayOLED.h"
+#include "DisplayOled.h"
 #include "Configuracoes.h"
 #include "ConfiguracaoHardware.h"
 #include "Atuadores.h"

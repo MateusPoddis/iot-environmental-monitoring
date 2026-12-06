@@ -148,6 +148,8 @@ namespace Configuracoes {
     constexpr unsigned long
         EPOCH_MINIMO_VALIDO = 1735689600UL;
 
+    constexpr uint32_t TLS_TIMEOUT_SEGUNDOS = 15;
+
 }
 
 #endif

@@ -27,9 +27,42 @@
 #include "ConexaoWiFi.h"
 #include "Atuadores.h"
 #include "ParametrosAmbientais.h"
-#include "DisplayOLED.h"
+#include "DisplayOled.h"
 
 namespace {
+
+    // ------------------------------------------------------------
+    // Topicos MQTT do ThingsBoard (definidos aqui para evitar
+    // divergencia de nomes com o Configuracoes.h).
+    // ------------------------------------------------------------
+
+    // Publicacao de telemetria.
+    constexpr char TOPICO_TELEMETRIA[] =
+        "v1/devices/me/telemetry";
+
+    // Publicacao de atributos do cliente e
+    // notificacao de alteracao de atributos compartilhados.
+    constexpr char TOPICO_ATRIBUTOS[] =
+        "v1/devices/me/attributes";
+
+    // Solicitacao de atributos (o ID da requisicao e o final).
+    constexpr char TOPICO_SOLICITACAO[] =
+        "v1/devices/me/attributes/request/1";
+
+    // Inscricao para receber qualquer resposta de atributos.
+    constexpr char TOPICO_RESPOSTAS_INSCRICAO[] =
+        "v1/devices/me/attributes/response/+";
+
+    // Prefixo usado para reconhecer a resposta recebida.
+    constexpr char TOPICO_RESPOSTA_PREFIXO[] =
+        "v1/devices/me/attributes/response/";
+
+    // Tempo maximo do handshake TLS, em segundos.
+    constexpr uint32_t TLS_TIMEOUT_SEGUNDOS = 15;
+
+    // ------------------------------------------------------------
+    // Estado interno.
+    // ------------------------------------------------------------
 
     // Transporte seguro e cliente MQTT.
     WiFiClientSecure clienteSeguro;
@@ -160,7 +193,7 @@ namespace {
             Hardware::MODELO_SENSOR_DHT;
 
         publicarDocumentoJSON(
-            Configuracoes::MQTT_TOPICO_ATRIBUTOS,
+            TOPICO_ATRIBUTOS,
             documento
         );
     }
@@ -219,7 +252,7 @@ namespace {
             obterEstadoDisplay();
 
         publicarDocumentoJSON(
-            Configuracoes::MQTT_TOPICO_ATRIBUTOS,
+            TOPICO_ATRIBUTOS,
             documento
         );
     }
@@ -239,7 +272,7 @@ namespace {
         instanteUltimaSolicitacaoMs = millis();
 
         if (publicarDocumentoJSON(
-                Configuracoes::MQTT_TOPICO_SOLICITACAO,
+                TOPICO_SOLICITACAO,
                 documento
             )) {
 
@@ -479,10 +512,14 @@ namespace {
             return;
         }
 
+        // Resposta a solicitacao inicial. O ThingsBoard
+        // acrescenta o ID da requisicao ao final do topico,
+        // por isso a comparacao e feita pelo prefixo.
         if (
-            strcmp(
+            strncmp(
                 topico,
-                Configuracoes::MQTT_TOPICO_RESPOSTA
+                TOPICO_RESPOSTA_PREFIXO,
+                strlen(TOPICO_RESPOSTA_PREFIXO)
             ) == 0
         ) {
 
@@ -503,110 +540,121 @@ namespace {
         } else if (
             strcmp(
                 topico,
-                Configuracoes::MQTT_TOPICO_ATRIBUTOS
+                TOPICO_ATRIBUTOS
             ) == 0
         ) {
 
+            // Atualizacao de atributos compartilhados.
             processarConfiguracaoRemota(
                 documento.as<JsonObjectConst>()
             );
         }
     }
 
-   /**
- * @brief Estabelece uma conexao segura com o ThingsBoard.
- */
-void conectarAoServidorMQTT() {
-
-    Serial.printf(
-        "[MQTT] Conectando ao servidor: %s:%u\n",
-        Configuracoes::MQTT_SERVIDOR,
-        Configuracoes::MQTT_PORTA
-    );
-
-    const time_t horarioAtual = time(nullptr);
-
-    Serial.printf(
-        "[NTP] Horario UTC: %s",
-        ctime(&horarioAtual)
-    );
-
-    const bool conectado =
-        clienteMQTT.connect(
-            identificadorCliente,
-            Credenciais::THINGSBOARD_TOKEN,
-            ""
-        );
-
-    instanteUltimaTentativaMs = millis();
-    tentativaRealizada = true;
-
-    if (!conectado) {
+    /**
+     * @brief Estabelece uma conexao segura com o ThingsBoard.
+     */
+    void conectarAoServidorMQTT() {
 
         Serial.printf(
-            "[MQTT] Falha na conexao. Codigo: %d\n",
-            clienteMQTT.state()
+            "[MQTT] Conectando ao servidor: %s:%u\n",
+            Configuracoes::MQTT_SERVIDOR,
+            Configuracoes::MQTT_PORTA
         );
 
-        char mensagemErroTLS[256] = {};
+        const time_t horarioAtual = time(nullptr);
 
-        const int codigoErroTLS =
-            clienteSeguro.lastError(
-                mensagemErroTLS,
-                sizeof(mensagemErroTLS)
+        Serial.printf(
+            "[NTP] Horario UTC: %s",
+            ctime(&horarioAtual)
+        );
+
+        // No ThingsBoard, o token vai no campo "usuario"
+        // e a senha fica vazia.
+        const bool conectado =
+            clienteMQTT.connect(
+                identificadorCliente,
+                Credenciais::THINGSBOARD_TOKEN,
+                ""
             );
 
-        Serial.printf(
-            "[TLS] Codigo do erro: %d\n",
-            codigoErroTLS
-        );
+        instanteUltimaTentativaMs = millis();
+        tentativaRealizada = true;
 
-        Serial.printf(
-            "[TLS] Descricao: %s\n",
-            mensagemErroTLS
-        );
+        if (!conectado) {
 
-        return;
-    }
+            Serial.printf(
+                "[MQTT] Falha na conexao. Codigo: %d\n",
+                clienteMQTT.state()
+            );
 
-    Serial.println(
-        "[MQTT] Conexao segura estabelecida."
-    );
+            char mensagemErroTLS[256] = {};
 
-    const bool inscricaoAtributos =
-        clienteMQTT.subscribe(
-            Configuracoes::MQTT_TOPICO_ATRIBUTOS,
-            1
-        );
+            const int codigoErroTLS =
+                clienteSeguro.lastError(
+                    mensagemErroTLS,
+                    sizeof(mensagemErroTLS)
+                );
 
-    const bool inscricaoRespostas =
-        clienteMQTT.subscribe(
-            Configuracoes::MQTT_TOPICO_RESPOSTAS,
-            1
-        );
+            Serial.printf(
+                "[TLS] Codigo do erro: %d\n",
+                codigoErroTLS
+            );
 
-    if (
-        !inscricaoAtributos ||
-        !inscricaoRespostas
-    ) {
+            Serial.printf(
+                "[TLS] Descricao: %s\n",
+                mensagemErroTLS
+            );
+
+            return;
+        }
 
         Serial.println(
-            "[MQTT] Falha ao solicitar inscricoes."
+            "[MQTT] Conexao segura estabelecida."
         );
 
-        clienteMQTT.disconnect();
-        clienteSeguro.stop();
+        const bool inscricaoAtributos =
+            clienteMQTT.subscribe(
+                TOPICO_ATRIBUTOS,
+                1
+            );
 
-        return;
+        const bool inscricaoRespostas =
+            clienteMQTT.subscribe(
+                TOPICO_RESPOSTAS_INSCRICAO,
+                1
+            );
+
+        if (
+            !inscricaoAtributos ||
+            !inscricaoRespostas
+        ) {
+
+            Serial.println(
+                "[MQTT] Falha ao solicitar inscricoes."
+            );
+
+            clienteMQTT.disconnect();
+            clienteSeguro.stop();
+
+            return;
+        }
+
+        atributosSincronizados = false;
+        solicitacaoRealizada = false;
+
+        publicarIdentificacaoDispositivo();
+        publicarConfiguracaoAplicada();
+        solicitarAtributosCompartilhados();
     }
 
-    atributosSincronizados = false;
-    solicitacaoRealizada = false;
+}   // namespace anonimo
 
-    publicarIdentificacaoDispositivo();
-    publicarConfiguracaoAplicada();
-    solicitarAtributosCompartilhados();
-}
+// ----------------------------------------------------------------
+// Funcoes publicas (declaradas em ComunicacaoMQTT.h).
+// Ficam FORA do namespace anonimo para serem visiveis
+// ao firmware.ino.
+// ----------------------------------------------------------------
 
 /**
  * @brief Inicializa a comunicacao MQTT sobre TLS.
@@ -621,7 +669,7 @@ void inicializarComunicacaoMQTT() {
     );
 
     clienteSeguro.setHandshakeTimeout(
-        Configuracoes::TLS_TIMEOUT_SEGUNDOS
+        TLS_TIMEOUT_SEGUNDOS
     );
 
     clienteMQTT.setServer(
@@ -654,7 +702,6 @@ void inicializarComunicacaoMQTT() {
         "[MQTT] Modulo seguro inicializado."
     );
 }
-
 
 /**
  * @brief Gerencia a conexao segura e as mensagens MQTT.
@@ -728,12 +775,18 @@ void gerenciarComunicacaoMQTT() {
     }
 }
 
+/**
+ * @brief Informa se Wi-Fi e MQTT estao conectados.
+ */
 bool estaMQTTConectado() {
 
     return estaWiFiConectado() &&
         clienteMQTT.connected();
 }
 
+/**
+ * @brief Publica a telemetria ambiental.
+ */
 bool publicarDadosAmbientais(
     const DadosAmbientais& dados,
     bool medicaoValida
@@ -809,7 +862,7 @@ bool publicarDadosAmbientais(
 
     const bool publicado =
         publicarDocumentoJSON(
-            Configuracoes::MQTT_TOPICO_TELEMETRIA,
+            TOPICO_TELEMETRIA,
             documento
         );
 
