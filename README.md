@@ -1,19 +1,28 @@
 # Smart Campus — Monitoramento Ambiental IoT
 
-![ESP32](https://img.shields.io/badge/ESP32-Heltec%20V2-blue)
-![C++](https://img.shields.io/badge/Linguagem-C%2B%2B-00599C)
-![MQTT](https://img.shields.io/badge/Protocolo-MQTT-660066)
-![ThingsBoard](https://img.shields.io/badge/Plataforma-ThingsBoard-009688)
-![Wokwi](https://img.shields.io/badge/Simulação-Validada-success)
-![Status](https://img.shields.io/badge/Hardware-Em%20validação-orange)
+## Informações acadêmicas
+
+**Instituição:** Universidade Federal de Lavras (UFLA)
+
+**Disciplina:** Internet das Coisas
+
+**Professor:** Hermes Pimenta de Moraes Júnior
+
+**Tema:** Campus Inteligente (Smart Campus)
+
+**Projeto:** Monitoramento Ambiental IoT
+
+**Ano:** 2026
+
+**Integrantes:** Lucca Guedes Batistela e Mateus Correa Poddis.
+
+---
 
 Sistema distribuído de monitoramento e sinalização ambiental desenvolvido no contexto da disciplina de Internet das Coisas da Universidade Federal de Lavras (UFLA), com aplicação voltada ao conceito de Campus Inteligente (Smart Campus).
 
 O projeto permite monitorar a temperatura, a umidade relativa e a resposta de um sensor de gases em dois laboratórios independentes, utilizando microcontroladores ESP32, sensores ambientais, indicadores luminosos, displays OLED e uma plataforma de gerenciamento acessível pela internet.
 
 A comunicação entre os dispositivos e a aplicação é realizada por meio do protocolo MQTT, utilizando o ThingsBoard Cloud para armazenamento de telemetria, visualização de dados históricos e configuração remota dos dispositivos.
-
-> **Status do projeto:** desenvolvimento do firmware e do dashboard concluído. Comunicação bidirecional, telemetria, classificação ambiental, configuração remota e controle do OLED validados no Wokwi para o Laboratório 01. A montagem física, a comunicação TLS e a operação simultânea dos dois laboratórios permanecem em validação.
 
 ---
 
@@ -42,7 +51,6 @@ A comunicação entre os dispositivos e a aplicação é realizada por meio do p
 - [Limitações](#limitações)
 - [Trabalhos futuros](#trabalhos-futuros)
 - [Referências](#referências)
-- [Informações acadêmicas](#informações-acadêmicas)
 
 ---
 
@@ -258,7 +266,6 @@ A configuração dos pinos está centralizada no arquivo `ConfiguracaoHardware.h
 | OLED RESET | 16 | Hardware físico |
 | OLED RESET | -1 | Simulação |
 
-> A pinagem física deverá ser conferida de acordo com a revisão da placa Heltec WiFi LoRa 32 V2 antes da montagem. Em especial, o GPIO 17 pode estar associado ao controle de alimentação Vext em determinadas placas. Caso necessário, deverá ser selecionado outro GPIO disponível para o LED verde.
 
 ### Conexão dos LEDs
 
@@ -345,7 +352,7 @@ O display integrado da Heltec será utilizado no ambiente físico.
 
 ## Organização do repositório
 
-A organização prevista para o repositório é:
+A organização do repositório é:
 
 ```text
 iot-environmental-monitoring/
@@ -354,7 +361,7 @@ iot-environmental-monitoring/
 │   ├── firmware.ino
 │   ├── ConfiguracaoHardware.h
 │   ├── Configuracoes.h
-│   ├── Credenciais.h.example
+│   ├── Credenciais.h.exemple
 │   ├── CertificadoTLS.h
 │   │
 │   ├── Sensores.h
@@ -369,8 +376,8 @@ iot-environmental-monitoring/
 │   ├── ControleAmbiental.h
 │   ├── ControleAmbiental.cpp
 │   │
-│   ├── DisplayOLED.h
-│   ├── DisplayOLED.cpp
+│   ├── DisplayOled.h
+│   ├── DisplayOled.cpp
 │   │
 │   ├── ConexaoWiFi.h
 │   ├── ConexaoWiFi.cpp
@@ -393,7 +400,7 @@ iot-environmental-monitoring/
 
 O arquivo `Credenciais.h` deve ser criado localmente a partir do modelo disponibilizado e não deve ser versionado.
 
-O arquivo `smart_campus_dashboard.json` corresponde à exportação do dashboard e deverá ser incluído no repositório após a exportação pelo ThingsBoard.
+O arquivo `dashboard/smart_campus_dashboard.json` contém a exportação do dashboard e está incluído no repositório.
 
 ---
 
@@ -933,6 +940,14 @@ Essa distinção permite identificar situações em que uma configuração armaz
 
 ## Dashboard
 
+### Acesso público
+
+[Abrir o dashboard público de monitoramento ambiental](https://thingsboard.cloud/dashboard/2c76b8a0-f0de-11f1-b8ac-4bd49425d19e?publicId=5f49a2d0-f113-11f1-936b-8d8435d4f409)
+
+O link permite acessar o painel disponibilizado para a apresentação. As medições em tempo real dependem dos dispositivos ou da simulação estarem conectados; sem novas publicações, o painel pode mostrar os últimos valores armazenados. O acesso às configurações e aos comandos depende das permissões da sessão do ThingsBoard.
+
+A exportação está em [`dashboard/smart_campus_dashboard.json`](dashboard/smart_campus_dashboard.json). Ao importar em outra conta, cadastre os dispositivos e ajuste os Entity Aliases para apontar aos dispositivos dessa conta. A exportação do painel não inclui o histórico de telemetria armazenado no ThingsBoard.
+
 O dashboard foi desenvolvido utilizando o ThingsBoard Cloud para disponibilizar uma interface centralizada de monitoramento e configuração dos dois laboratórios.
 
 A interface foi organizada de maneira a facilitar a identificação dos ambientes, a interpretação das medições e a configuração remota dos dispositivos.
@@ -1228,7 +1243,7 @@ Crie o arquivo:
 firmware/Credenciais.h
 ```
 
-Utilize o arquivo `Credenciais.h.example` como referência.
+Utilize o arquivo `Credenciais.h.exemple` como referência.
 
 Configure:
 
@@ -1272,6 +1287,10 @@ O ESP32 realiza a sincronização do relógio por NTP antes de iniciar a conexã
 ---
 
 ## Simulação no Wokwi
+
+> **Atenção à versão entregue:** os arquivos de `firmware/` estão configurados para o hardware físico (`MODO_SIMULACAO 0`) e usam `WiFiClientSecure` na porta 8883. Alterar somente `MODO_SIMULACAO` não seleciona MQTT sem TLS automaticamente. Os testes de integração descritos abaixo foram feitos com uma cópia adaptada para o Wokwi, usando `WiFiClient` e porta 1883.
+
+Para montar o projeto no Wokwi, copie os módulos de `firmware/` para o projeto, use `firmware.ino` como `sketch.ino`, adicione `simulacao/diagram.json` e `simulacao/libraries.txt`, crie `Credenciais.h` a partir do modelo e selecione `MODO_SIMULACAO 1`. Para reproduzir o transporte sem TLS dos testes, adapte também o cliente de rede e a porta conforme descrito abaixo; o caminho TLS inclui sincronização de relógio e configuração do certificado em `ComunicacaoMQTT.cpp`.
 
 A simulação foi utilizada para desenvolver e validar o comportamento do sistema antes da montagem física.
 
@@ -1488,7 +1507,7 @@ Atualizado em 05/12/2026.
 - [x] Atualização remota das configurações.
 - [x] Restauração dos valores padrão.
 - [x] Finalização da interface.
-- [ ] Exportação definitiva do dashboard para o repositório.
+- [x] Exportação do dashboard incluída no repositório.
 
 #### Hardware físico
 
@@ -1702,24 +1721,6 @@ Essas possibilidades não fazem parte do escopo atual do projeto.
 - [ArduinoJson](https://arduinojson.org/)
 - [Adafruit SSD1306](https://github.com/adafruit/Adafruit_SSD1306)
 - [Adafruit GFX Library](https://github.com/adafruit/Adafruit-GFX-Library)
-
----
-
-## Informações acadêmicas
-
-| Informação | Descrição |
-|---|---|
-| Instituição | Universidade Federal de Lavras (UFLA) |
-| Disciplina | Internet das Coisas |
-| Professor | Hermes Pimenta de Moraes Júnior |
-| Tema | Campus Inteligente (Smart Campus) |
-| Projeto | Monitoramento Ambiental IoT |
-| Ano | 2026 |
-
-### Integrantes
-
-- Nome do integrante 01.
-- Nome do integrante 02.
 
 ---
 
